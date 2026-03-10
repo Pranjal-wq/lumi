@@ -7,7 +7,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 # Each source is a folder of Markdown files under SOURCES_DIR, exported nightly from the wiki.
-SOURCES = ("handbook",)
+SOURCES = ("handbook", "runbooks")
 
 
 @dataclass(frozen=True)
