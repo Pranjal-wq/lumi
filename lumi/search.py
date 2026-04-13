@@ -1,4 +1,4 @@
-"""Question -> the best matching handbook passages."""
+"""Question -> the best matching passages, with links to their pages."""
 
 from __future__ import annotations
 
@@ -18,5 +18,13 @@ def format_answer(hits: list[dict]) -> str:
         return "Sorry, I couldn't find anything about that."
     lines = ["Here's what I found:"]
     for h in hits[:3]:
-        lines.append(f"*{h['title']}*{' > ' + h['heading'] if h['heading'] else ''}\n> {h['text'][:400]}")
+        title = f"{h['title']} > {h['heading']}" if h["heading"] else h["title"]
+        link = f"<{h['url']}|{title}>" if h["url"] else title
+        lines.append(f"*{link}*\n> {snippet(h['text'])}")
     return "\n\n".join(lines)
+
+
+def snippet(text: str, limit: int = 300) -> str:
+    """The first `limit` characters, cut at a word boundary, on one quoted line."""
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
