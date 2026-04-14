@@ -26,10 +26,12 @@ def verify(secret: str, timestamp: str, body: bytes, signature: str, now: float 
     return hmac.compare_digest(f"v0={mac}", signature)
 
 
-def answer(channel: str, question: str) -> None:
+def answer(channel: str, thread_ts: str, question: str) -> None:
+    """Reply in the question's thread, so a busy channel stays readable."""
     settings = deps.settings()
     text = format_answer(search(question, settings, deps.qdrant(), deps.embedder()))
-    httpx.post("https://slack.com/api/chat.postMessage", json={"channel": channel, "text": text},
+    httpx.post("https://slack.com/api/chat.postMessage",
+               json={"channel": channel, "thread_ts": thread_ts, "text": text, "unfurl_links": False},
                headers={"Authorization": f"Bearer {settings.slack_bot_token}"}, timeout=10)
 
 
@@ -45,5 +47,6 @@ async def events(request: Request, background: BackgroundTasks) -> dict:
     event = payload.get("event", {})
     is_dm = event.get("type") == "message" and event.get("channel_type") == "im" and not event.get("bot_id")
     if event.get("type") == "app_mention" or is_dm:
-        background.add_task(answer, event["channel"], MENTION.sub("", event.get("text", "")).strip())
+        question = MENTION.sub("", event.get("text", "")).strip()
+        background.add_task(answer, event["channel"], event.get("thread_ts") or event["ts"], question)
     return {"ok": True}
