@@ -26,7 +26,7 @@ class Chunk:
 
     def payload(self) -> dict:
         return {"doc_id": self.doc.doc_id, "source": self.doc.source, "title": self.doc.title,
-                "url": self.doc.url, "heading": self.heading, "text": self.text}
+                "url": self.doc.url, "heading": self.heading, "text": self.text, "hash": self.doc.hash}
 
 
 def sections(text: str) -> list[tuple[str, str]]:

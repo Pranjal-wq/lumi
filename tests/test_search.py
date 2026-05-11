@@ -11,9 +11,18 @@ def test_ingest_then_search(settings, qdrant, embedder):
     assert "Parental leave" in format_answer(hits)
 
 
-def test_reingest_replaces_the_source(settings, qdrant, embedder):
+def test_unchanged_docs_are_skipped(settings, qdrant, embedder):
     store.ensure_collection(qdrant)
     ingest_source("handbook", settings, qdrant, embedder)
-    (settings.sources_dir / "handbook" / "vpn.md").unlink()
-    assert ingest_source("handbook", settings, qdrant, embedder) == 2
-    assert qdrant.count(store.COLLECTION).count == 2
+    assert ingest_source("handbook", settings, qdrant, embedder) == 0
+    assert ingest_source("handbook", settings, qdrant, embedder, full=True) == 3
+
+
+def test_changed_and_removed_docs(settings, qdrant, embedder):
+    store.ensure_collection(qdrant)
+    ingest_source("handbook", settings, qdrant, embedder)
+    hb = settings.sources_dir / "handbook"
+    (hb / "vpn.md").unlink()
+    (hb / "parental-leave.md").write_text("---\ntitle: Parental leave\n---\nEvery parent gets 26 weeks.\n")
+    assert ingest_source("handbook", settings, qdrant, embedder) == 1
+    assert qdrant.count(store.COLLECTION).count == 1
