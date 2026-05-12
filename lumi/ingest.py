@@ -1,7 +1,8 @@
-"""Index one source or all of them: load, chunk, embed, upsert.
+"""Index Lumi's sources: load, chunk, embed, upsert. Only documents that changed since the last run are
+re-embedded (by content hash); documents gone from the export are removed from the index.
 
-    python -m lumi.ingest                    # every source
-    python -m lumi.ingest --source runbooks
+    python -m lumi.ingest                           # every source, changed documents only (the nightly job)
+    python -m lumi.ingest --source runbooks --full  # re-embed every document of one source
 """
 
 from __future__ import annotations
@@ -19,27 +20,36 @@ from lumi.embeddings import Embedder, get_embedder
 log = logging.getLogger("lumi.ingest")
 
 
-def ingest_source(source: str, settings: Settings, qdrant, embedder: Embedder) -> int:
-    chunks = [c for doc in sources.load(source, settings.sources_dir) for c in chunking.chunk(doc)]
+def ingest_source(source: str, settings: Settings, qdrant, embedder: Embedder, full: bool = False) -> int:
+    """Returns the number of chunks upserted."""
+    docs = sources.load(source, settings.sources_dir)
+    indexed = store.hashes(qdrant, source)
+    changed = docs if full else [d for d in docs if indexed.get(d.doc_id) != d.hash]
+    gone = sorted(set(indexed) - {d.doc_id for d in docs})
+    chunks = [c for doc in changed for c in chunking.chunk(doc)]
     vectors = embedder.embed([c.text for c in chunks])
     points = [models.PointStruct(id=c.id, vector=v, payload=c.payload()) for c, v in zip(chunks, vectors)]
-    store.replace_source(qdrant, source, points, settings.upsert_batch_size)
+    # A changed document may now have fewer chunks: drop its old ones first.
+    store.delete_docs(qdrant, [d.doc_id for d in changed if d.doc_id in indexed] + gone)
+    store.upsert(qdrant, points, settings.upsert_batch_size)
+    log.info("%s: %d of %d docs changed, %d removed, %d chunks upserted", source, len(changed), len(docs),
+             len(gone), len(points))
     return len(points)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Index Lumi's sources into Qdrant.")
     ap.add_argument("--source", choices=SOURCES, help="only this source (default: all)")
+    ap.add_argument("--full", action="store_true", help="re-embed every document, not only the changed ones")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = Settings.from_env()
     qdrant = store.client(settings)
     store.ensure_collection(qdrant)
     embedder = get_embedder(settings)
-    for source in [args.source] if args.source else SOURCES:
-        started = time.monotonic()
-        n = ingest_source(source, settings, qdrant, embedder)
-        log.info("%s: %d chunks in %.0fs", source, n, time.monotonic() - started)
+    started = time.monotonic()
+    total = sum(ingest_source(s, settings, qdrant, embedder, args.full) for s in ([args.source] if args.source else SOURCES))
+    log.info("done: %d chunks upserted in %.0fs", total, time.monotonic() - started)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,3 @@
+# lumi-worker: the nightly re-index (IST). Output goes to the worker's journal; failures alert in #lumi-alerts.
+CRON_TZ=Asia/Kolkata
+0 2 * * * lumi cd /opt/lumi && /opt/lumi/.venv/bin/python -m lumi.ingest >> /var/log/lumi/reindex-nightly.log 2>&1
