@@ -12,7 +12,7 @@ SOURCES = ("handbook", "runbooks")
 
 @dataclass(frozen=True)
 class Settings:
-    embedding_model: str = "bge-base-en-v1.5"
+    embedding_model: str = "bge-large-en-v1.5"
     embedding_api_url: str = "https://api.tessellate.example/v1"
     embedding_api_key: str = ""
     qdrant_url: str = "http://localhost:6333"
