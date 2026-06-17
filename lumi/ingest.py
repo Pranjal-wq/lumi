@@ -20,18 +20,20 @@ from lumi.embeddings import Embedder, get_embedder
 log = logging.getLogger("lumi.ingest")
 
 
-def ingest_source(source: str, settings: Settings, qdrant, embedder: Embedder, full: bool = False) -> int:
-    """Returns the number of chunks upserted."""
+def ingest_source(source: str, settings: Settings, qdrant, embedder: Embedder, full: bool = False,
+                  collection: str | None = None) -> int:
+    """Into `collection` (default: the alias). Returns the number of chunks upserted."""
+    collection = collection or settings.collection_alias
     docs = sources.load(source, settings.sources_dir)
-    indexed = store.hashes(qdrant, source)
+    indexed = store.hashes(qdrant, collection, source)
     changed = docs if full else [d for d in docs if indexed.get(d.doc_id) != d.hash]
     gone = sorted(set(indexed) - {d.doc_id for d in docs})
     chunks = [c for doc in changed for c in chunking.chunk(doc)]
     vectors = embedder.embed([c.text for c in chunks])
     points = [models.PointStruct(id=c.id, vector=v, payload=c.payload()) for c, v in zip(chunks, vectors)]
     # A changed document may now have fewer chunks: drop its old ones first.
-    store.delete_docs(qdrant, [d.doc_id for d in changed if d.doc_id in indexed] + gone)
-    store.upsert(qdrant, points, settings.upsert_batch_size)
+    store.delete_docs(qdrant, collection, [d.doc_id for d in changed if d.doc_id in indexed] + gone)
+    store.upsert(qdrant, collection, points, settings.upsert_batch_size)
     log.info("%s: %d of %d docs changed, %d removed, %d chunks upserted", source, len(changed), len(docs),
              len(gone), len(points))
     return len(points)
@@ -45,8 +47,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = Settings.from_env()
     qdrant = store.client(settings)
-    store.ensure_collection(qdrant)
     embedder = get_embedder(settings)
+    store.ensure_collection(qdrant, settings.collection_alias, embedder.dimension)
     started = time.monotonic()
     total = sum(ingest_source(s, settings, qdrant, embedder, args.full) for s in ([args.source] if args.source else SOURCES))
     log.info("done: %d chunks upserted in %.0fs", total, time.monotonic() - started)

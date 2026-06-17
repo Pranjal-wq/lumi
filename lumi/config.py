@@ -12,11 +12,13 @@ SOURCES = ("handbook", "runbooks")
 
 @dataclass(frozen=True)
 class Settings:
-    embedding_model: str = "bge-large-en-v1.5"
+    embedding_model: str = "bge-base-en-v1.5"
     embedding_api_url: str = "https://api.tessellate.example/v1"
     embedding_api_key: str = ""
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""
+    # Lumi reads and writes through this alias; it points at a versioned collection (lumi_chunks_v1, ...).
+    collection_alias: str = "lumi_chunks"
     # Qdrant refuses a request body over 32 MB. 256 points of 768 floats plus their text is about 3 MB.
     upsert_batch_size: int = 256
     sources_dir: Path = Path("/var/lib/lumi/sources")
