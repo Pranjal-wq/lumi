@@ -13,14 +13,14 @@ class FakeEmbedder:
     model = "fake"
 
     def __init__(self, dim: int = 768) -> None:
-        self.dim = dim
+        self.dimension = dim
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         out = []
         for text in texts:
-            v = [0.0] * self.dim
+            v = [0.0] * self.dimension
             for word in text.lower().split():
-                v[int(hashlib.md5(word.strip(".,?!").encode()).hexdigest(), 16) % self.dim] += 1.0
+                v[int(hashlib.md5(word.strip(".,?!").encode()).hexdigest(), 16) % self.dimension] += 1.0
             norm = math.sqrt(sum(x * x for x in v)) or 1.0
             out.append([x / norm for x in v])
         return out

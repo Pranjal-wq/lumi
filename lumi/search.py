@@ -10,7 +10,8 @@ from lumi.embeddings import Embedder
 def search(question: str, settings: Settings, qdrant, embedder: Embedder) -> list[dict]:
     [vector] = embedder.embed([question])
     return [p.payload | {"score": p.score}
-            for p in store.search(qdrant, vector, settings.search_top_k, settings.search_min_score)]
+            for p in store.search(qdrant, settings.collection_alias, vector, settings.search_top_k,
+                                  settings.search_min_score)]
 
 
 def format_answer(hits: list[dict]) -> str:
