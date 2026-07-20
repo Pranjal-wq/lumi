@@ -1,12 +1,13 @@
 # Lumi
 
 Lumenfold's helpdesk bot. Ask it in Slack (`@lumi how do I get VPN access?`) and it answers with the best matching
-passages from the employee handbook and the SRE runbooks, with a link to each page.
+passages from the employee handbook, the SRE runbooks, IT's how-tos and the service catalog ("who owns
+billing-api?"), with a link to each page.
 
 ## How it works
 
 1. `python -m lumi.ingest` loads each source's wiki export (Markdown under `SOURCES_DIR/<source>/`: `handbook`,
-   `runbooks`), cuts it into
+   `runbooks`, `it-help`, `service-catalog`), cuts it into
    chunks, embeds each chunk with Tessellate's hosted `bge-base-en-v1.5` and upserts them into Qdrant.
    Only documents whose content changed since the last run are re-embedded; `--full` re-embeds a whole source.
    On `lumi-worker-1` it runs every night at 02:00 IST (`deploy/reindex-nightly.cron`).
