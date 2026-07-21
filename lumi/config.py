@@ -6,8 +6,9 @@ import os
 from dataclasses import dataclass, fields
 from pathlib import Path
 
-# Each source is a folder of Markdown files under SOURCES_DIR, exported nightly from the wiki.
-SOURCES = ("handbook", "runbooks")
+# Each source is a folder of Markdown files under SOURCES_DIR, exported nightly from the wiki (handbook: HR space,
+# runbooks: SRE space, it-help: IT space) or, for service-catalog, generated from the service registry.
+SOURCES = ("handbook", "runbooks", "it-help", "service-catalog")
 
 
 @dataclass(frozen=True)
