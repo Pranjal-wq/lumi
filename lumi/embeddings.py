@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import time
 from typing import Protocol
 
 import httpx
@@ -9,6 +11,8 @@ import httpx
 from lumi.config import Settings
 
 MAX_INPUTS = 64  # Tessellate takes at most 64 texts per request
+RETRIES = 5  # on 429 and 5xx; waits 1, 2, 4, 8 s (or Retry-After)
+log = logging.getLogger("lumi.embeddings")
 
 # The vector size of each model we can run. The Qdrant collection is created with the model's size, never a
 # hard-coded one (SRE-961). Add a model here before switching EMBEDDING_MODEL to it.
@@ -41,11 +45,22 @@ class TessellateEmbedder:
     def embed(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
         for i in range(0, len(texts), MAX_INPUTS):
-            r = self.http.post("/embeddings", json={"model": self.model, "input": texts[i : i + MAX_INPUTS]})
-            r.raise_for_status()
+            r = self._post({"model": self.model, "input": texts[i : i + MAX_INPUTS]})
             data = sorted(r.json()["data"], key=lambda d: d["index"])
             vectors += [d["embedding"] for d in data]
         return vectors
+
+    def _post(self, body: dict, sleep=time.sleep) -> httpx.Response:
+        """Tessellate rate-limits per key (429) and has short 5xx blips; the nightly re-index must ride them out."""
+        for attempt in range(RETRIES):
+            r = self.http.post("/embeddings", json=body)
+            if r.status_code != 429 and r.status_code < 500 or attempt == RETRIES - 1:
+                r.raise_for_status()
+                return r
+            wait = float(r.headers.get("Retry-After") or 2**attempt)
+            log.warning("Tessellate %d, retrying in %.0fs (attempt %d of %d)", r.status_code, wait, attempt + 1, RETRIES)
+            sleep(wait)
+        raise AssertionError("unreachable")
 
 
 def get_embedder(settings: Settings) -> Embedder:
