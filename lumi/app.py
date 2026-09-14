@@ -1,10 +1,12 @@
-"""The web app: Slack events and a health check. Run with `uvicorn lumi.app:app`."""
+"""The web app: Slack events, the intranet's ask box and a health check. Run with `uvicorn lumi.app:app`."""
 
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from pydantic import BaseModel, Field
 
 from lumi import deps, slack, store
+from lumi.search import format_answer, search
 
 
 @asynccontextmanager
@@ -18,6 +20,19 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Lumi", lifespan=lifespan)
 app.include_router(slack.router)
+
+
+class Ask(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+
+
+@app.post("/api/ask")
+def ask(body: Ask) -> dict:
+    """The intranet search box. Internal network only (the ingress does not route /api from outside)."""
+    hits = search(body.question, deps.settings(), deps.qdrant(), deps.embedder())
+    return {"answer": format_answer(hits),
+            "sources": [{"title": h["title"], "heading": h["heading"], "url": h["url"], "score": round(h["score"], 3)}
+                        for h in hits]}
 
 
 @app.get("/healthz")
