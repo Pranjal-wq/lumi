@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from lumi import store
 from lumi.config import Settings
 from lumi.embeddings import Embedder
+from lumi.store import Store
 
 
-def search(question: str, settings: Settings, qdrant, embedder: Embedder) -> list[dict]:
+def search(question: str, settings: Settings, store: Store, embedder: Embedder) -> list[dict]:
     [vector] = embedder.embed([question])
-    return [p.payload | {"score": p.score}
-            for p in store.search(qdrant, settings.collection_alias, vector, settings.search_top_k,
-                                  settings.search_min_score)]
+    return [p.payload | {"score": p.score} for p in store.search(vector, settings.search_top_k, settings.search_min_score)]
 
 
 def format_answer(hits: list[dict]) -> str:

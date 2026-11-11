@@ -5,6 +5,7 @@ import pytest
 from qdrant_client import QdrantClient
 
 from lumi.config import Settings
+from lumi.store import Store
 
 
 class FakeEmbedder:
@@ -53,3 +54,10 @@ def qdrant():
 @pytest.fixture
 def embedder():
     return FakeEmbedder()
+
+
+@pytest.fixture
+def store(qdrant, settings):
+    s = Store(qdrant, settings.collection_alias)
+    s.ensure()
+    return s

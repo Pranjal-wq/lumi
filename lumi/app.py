@@ -5,16 +5,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from lumi import deps, slack, store
+from lumi import deps, slack
 from lumi.search import format_answer, search
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Refuse to start when the collection behind the alias doesn't have the model's vector size (SRE-961):
-    # every question would fail with a Qdrant dimension error.
-    s = deps.settings()
-    store.ensure_collection(deps.qdrant(), s.collection_alias, deps.embedder().dimension)
+    deps.store().ensure()
     yield
 
 
@@ -29,7 +26,7 @@ class Ask(BaseModel):
 @app.post("/api/ask")
 def ask(body: Ask) -> dict:
     """The intranet search box. Internal network only (the ingress does not route /api from outside)."""
-    hits = search(body.question, deps.settings(), deps.qdrant(), deps.embedder())
+    hits = search(body.question, deps.settings(), deps.store(), deps.embedder())
     return {"answer": format_answer(hits),
             "sources": [{"title": h["title"], "heading": h["heading"], "url": h["url"], "score": round(h["score"], 3)}
                         for h in hits]}

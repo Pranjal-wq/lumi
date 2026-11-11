@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from functools import cache
 
-from lumi import store
 from lumi.config import Settings
-from lumi.embeddings import get_embedder
+from lumi.embeddings import Embedder, get_embedder
+from lumi.store import Store
 
 
 @cache
@@ -15,10 +15,10 @@ def settings() -> Settings:
 
 
 @cache
-def qdrant():
-    return store.client(settings())
+def store() -> Store:
+    return Store.from_settings(settings())
 
 
 @cache
-def embedder():
+def embedder() -> Embedder:
     return get_embedder(settings())
