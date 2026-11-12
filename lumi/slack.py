@@ -29,7 +29,7 @@ def verify(secret: str, timestamp: str, body: bytes, signature: str, now: float 
 def answer(channel: str, thread_ts: str, question: str) -> None:
     """Reply in the question's thread, so a busy channel stays readable."""
     settings = deps.settings()
-    text = format_answer(search(question, settings, deps.qdrant(), deps.embedder()))
+    text = format_answer(search(question, settings, deps.store(), deps.embedder()))
     httpx.post("https://slack.com/api/chat.postMessage",
                json={"channel": channel, "thread_ts": thread_ts, "text": text, "unfurl_links": False},
                headers={"Authorization": f"Bearer {settings.slack_bot_token}"}, timeout=10)

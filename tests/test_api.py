@@ -1,15 +1,14 @@
 from fastapi.testclient import TestClient
 
-from lumi import deps, store
+from lumi import deps
 from lumi.app import app
 from lumi.ingest import ingest_source
 
 
-def test_ask(monkeypatch, settings, qdrant, embedder):
-    store.ensure_collection(qdrant, settings.collection_alias, embedder.dimension)
-    ingest_source("handbook", settings, qdrant, embedder)
+def test_ask(monkeypatch, settings, store, embedder):
+    ingest_source("handbook", settings, store, embedder)
     monkeypatch.setattr(deps, "settings", lambda: settings)
-    monkeypatch.setattr(deps, "qdrant", lambda: qdrant)
+    monkeypatch.setattr(deps, "store", lambda: store)
     monkeypatch.setattr(deps, "embedder", lambda: embedder)
     r = TestClient(app).post("/api/ask", json={"question": "how do I get VPN access"})
     assert r.status_code == 200
