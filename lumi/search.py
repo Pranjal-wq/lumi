@@ -6,6 +6,9 @@ from lumi.config import Settings
 from lumi.embeddings import Embedder
 from lumi.store import Store
 
+NO_MATCH = ("I couldn't find that in the handbook, the runbooks or IT's how-tos. Try other words, or ask a person: "
+            "#it-help for laptops and access, #people-team for leave and benefits, #sre-oncall for production.")
+
 
 def search(question: str, settings: Settings, store: Store, embedder: Embedder) -> list[dict]:
     [vector] = embedder.embed([question])
@@ -14,7 +17,7 @@ def search(question: str, settings: Settings, store: Store, embedder: Embedder) 
 
 def format_answer(hits: list[dict]) -> str:
     if not hits:
-        return "Sorry, I couldn't find anything about that."
+        return NO_MATCH
     lines = ["Here's what I found:"]
     for h in hits[:3]:
         title = f"{h['title']} > {h['heading']}" if h["heading"] else h["title"]
