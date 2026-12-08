@@ -1,4 +1,4 @@
-from lumi.search import format_answer, snippet
+from lumi.search import NO_MATCH, format_answer, snippet
 
 
 def test_links_and_headings():
@@ -8,3 +8,7 @@ def test_links_and_headings():
 
 def test_snippet_cuts_at_a_word():
     assert snippet("one two three", limit=9) == "one two…"
+
+
+def test_no_match_points_to_people():
+    assert format_answer([]) == NO_MATCH and "#it-help" in NO_MATCH
