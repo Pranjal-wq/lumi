@@ -59,5 +59,5 @@ def embedder():
 @pytest.fixture
 def store(qdrant, settings):
     s = Store(qdrant, settings.collection_alias)
-    s.ensure()
+    s.ensure(768)
     return s

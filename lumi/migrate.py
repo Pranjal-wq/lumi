@@ -22,7 +22,7 @@ log = logging.getLogger("lumi.migrate")
 
 def migrate(settings: Settings, store: Store, embedder: Embedder) -> str:
     old, new = store.live(), store.next_version()
-    store.create(new)
+    store.create(new, embedder.dimension)
     log.info("%s: building %s (%s); the alias stays on %s until it is complete", store.alias, new, embedder.model, old)
     total = sum(ingest_source(s, settings, store, embedder, full=True, collection=new) for s in SOURCES)
     count = store.count(new)

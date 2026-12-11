@@ -11,7 +11,7 @@ from lumi.search import format_answer, search
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    deps.store().ensure()
+    deps.store().ensure(deps.embedder().dimension)
     yield
 
 
