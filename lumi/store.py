@@ -12,8 +12,6 @@ from qdrant_client import QdrantClient, models
 
 from lumi.config import Settings
 
-VECTOR_SIZE = 768  # bge-base-en-v1.5
-
 
 def _match(key: str, values: list[str]) -> models.Filter:
     return models.Filter(must=[models.FieldCondition(key=key, match=models.MatchAny(any=values))])
@@ -33,13 +31,20 @@ class Store:
         """The collection the alias points at, or None."""
         return next((a.collection_name for a in self.qdrant.get_aliases().aliases if a.alias_name == self.alias), None)
 
-    def ensure(self) -> str:
-        """The collection the alias points at. On an empty Qdrant, creates `<alias>_v1` and the alias."""
+    def ensure(self, dim: int) -> str:
+        """The collection the alias points at, checked against the model's vector size. On an empty Qdrant, creates
+        `<alias>_v1` and the alias."""
         live = self.live()
         if live is None:
             live = self.next_version()
-            self.create(live)
+            self.create(live, dim)
             self.point_alias(live)
+            return live
+        size = self.qdrant.get_collection(live).config.params.vectors.size
+        if size != dim:
+            raise RuntimeError(
+                f"{self.alias} -> {live} holds {size}-d vectors but EMBEDDING_MODEL gives {dim}-d vectors. Do not drop "
+                f"{live}: run `python -m lumi.migrate` to build a {dim}-d collection and move the alias (SRE-961).")
         return live
 
     def next_version(self) -> str:
@@ -47,8 +52,8 @@ class Store:
         versions = [int(m.group(1)) for c in self.qdrant.get_collections().collections if (m := pattern.fullmatch(c.name))]
         return f"{self.alias}_v{max(versions, default=0) + 1}"
 
-    def create(self, name: str) -> None:
-        self.qdrant.create_collection(name, vectors_config=models.VectorParams(size=VECTOR_SIZE,
+    def create(self, name: str, dim: int) -> None:
+        self.qdrant.create_collection(name, vectors_config=models.VectorParams(size=dim,
                                                                                distance=models.Distance.COSINE))
         for field in ("source", "doc_id"):
             self.qdrant.create_payload_index(name, field, models.PayloadSchemaType.KEYWORD)

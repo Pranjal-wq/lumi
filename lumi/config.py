@@ -20,8 +20,8 @@ class Settings:
     qdrant_api_key: str = ""
     # Lumi reads and writes through this alias; it points at a versioned collection (lumi_chunks_v1, ...).
     collection_alias: str = "lumi_chunks"
-    # Points per Qdrant upsert request. Fewer, bigger requests make the nightly re-index much faster.
-    upsert_batch_size: int = 8192
+    # Qdrant refuses a request body over 32 MB: keep batches small.
+    upsert_batch_size: int = 256
     sources_dir: Path = Path("/var/lib/lumi/sources")
     search_top_k: int = 5
     search_min_score: float = 0.55
